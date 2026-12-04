@@ -1,0 +1,806 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#0f766e" />
+  <meta name="description" content="Programa de pausas activas para personal de pie y esfuerzo físico." />
+  <title>Demo · Pausas Activas SST</title>
+  <link rel="manifest" href="manifest.json" />
+  <link rel="apple-touch-icon" href="icon-192.png" />
+  <link rel="icon" href="icon-192.png" />
+  <link rel="stylesheet" href="styles.css?v=9" />
+</head>
+<body>
+  <div class="demo-bar">
+    <span class="demo-bar-text">
+      <strong>DEMOSTRACIÓN</strong> · Datos ficticios · Clave de administrador y de líder: <code>admin123</code>
+    </span>
+    <button type="button" id="btn-reset-demo" class="btn btn-outline-light btn-sm">Reiniciar demo</button>
+  </div>
+
+  <div id="sync-bar" class="sync-bar hidden" role="status" aria-live="polite">
+    <span class="spinner" aria-hidden="true"></span>
+    <span id="sync-bar-text">Sincronizando datos con Google Sheets...</span>
+  </div>
+
+  <header class="topbar">
+    <div class="brand">
+      <div class="brand-icon" id="brand-logo-wrap" aria-hidden="true">SST</div>
+      <div class="brand-text">
+        <h1 id="brand-title">Pausas Activas SST</h1>
+        <p class="subtitle" id="brand-subtitle">Personal de pie y esfuerzo físico</p>
+      </div>
+    </div>
+
+    <div class="topbar-actions">
+      <nav id="admin-nav" class="nav-tabs hidden" role="tablist">
+        <button class="tab-btn active" data-tab="cumplimiento" role="tab">Cumplimiento</button>
+        <button class="tab-btn" data-tab="asistencia" role="tab">Historial</button>
+        <button class="tab-btn" data-tab="personal" role="tab">Personal</button>
+        <button class="tab-btn" data-tab="rutinas" role="tab">Rutinas</button>
+        <button class="tab-btn" data-tab="config" role="tab">Configuración y QR</button>
+      </nav>
+      <button id="btn-open-admin" class="btn btn-outline-light btn-sm">Administrador</button>
+      <button id="btn-exit-admin" class="btn btn-accent btn-sm hidden">Volver a Pantalla Principal</button>
+    </div>
+  </header>
+
+  <main class="container">
+    <!-- ========================================== -->
+    <!-- PANTALLA PRINCIPAL (COLABORADORES)         -->
+    <!-- ========================================== -->
+    <section id="kiosk-view">
+      <div class="grid-2">
+        <div class="card kiosk-card">
+          <div class="card-header">
+            <h2>Iniciar Pausa Activa</h2>
+            <span class="badge badge-active" id="kiosk-block-badge">Bloque 1 de 4</span>
+          </div>
+          <p class="muted">Ingresa tu <strong>número de cédula</strong> para iniciar tu pausa activa de 5 minutos. Al terminar quedará registrada automáticamente.</p>
+
+          <form id="form-cedula-start" class="kiosk-form">
+            <div class="form-group">
+              <label for="cedula-input">Número de Cédula / Documento</label>
+              <input type="text" id="cedula-input" inputmode="numeric" placeholder="Ej: 10203040" autocomplete="off" required />
+            </div>
+            <div id="cedula-preview" class="cedula-preview hidden"></div>
+            <button type="submit" id="btn-start-break" class="btn btn-accent btn-lg">▶ Empezar Pausa Activa</button>
+            <button type="button" id="btn-my-history" class="btn btn-outline btn-lg hidden">Ver mi historial de pausas</button>
+          </form>
+
+          <button type="button" id="btn-group-mode" class="btn btn-secondary btn-lg" style="margin-top:0.65rem;">Modo grupal · dirigido por un líder</button>
+
+          <div class="kiosk-footer-row">
+            <label class="toggle-label">
+              <input type="checkbox" id="chk-sound" checked /> Alerta sonora (inicio y fin)
+            </label>
+            <label class="toggle-label">
+              <input type="checkbox" id="chk-voice" checked /> Guía por voz en español
+            </label>
+          </div>
+
+          <div class="sync-row">
+            <p class="sync-info" data-state="warn">Sin sincronizar todavía</p>
+            <button type="button" id="btn-sync-kiosk" class="btn btn-outline btn-sm">↻ Actualizar base</button>
+          </div>
+        </div>
+
+        <div class="card timer-card">
+          <div class="card-header">
+            <h2>Horario de Pausas de Hoy</h2>
+            <span id="timer-status-badge" class="badge badge-idle">—</span>
+          </div>
+
+          <div id="schedule-list" class="schedule-list"></div>
+
+          <p class="timer-meta" style="margin-top:0.9rem;">Próxima pausa programada en</p>
+          <div class="timer-display" id="countdown-display">--:--:--</div>
+          <p class="timer-meta">Rutina que corresponde ahora: <strong id="next-routine-name">—</strong></p>
+
+          <div class="info-banner">
+            <strong>Enfoque SST:</strong> la rutina cambia automáticamente según la hora del día, para que cada franja trabaje un grupo muscular distinto.
+          </div>
+
+          <div class="sst-tip-box" id="sst-tip-box">
+            <div class="sst-tip-header">
+              <span>Consejo SST para tu turno</span>
+              <button type="button" id="btn-next-tip" class="btn-link">Otro consejo ↻</button>
+            </div>
+            <p id="sst-tip-text">Toma un vaso de agua al terminar tu pausa activa para mantener tus músculos hidratados y evitar calambres.</p>
+          </div>
+        </div>
+      </div>
+
+    </section>
+
+    <!-- REPRODUCTOR DE PAUSA ACTIVA GUIADA -->
+    <div id="guided-player" class="card player-card hidden">
+      <div class="player-header">
+        <div class="player-head-text">
+          <span class="badge badge-active">PAUSA ACTIVA EN CURSO</span>
+          <h2 id="player-routine-title">Bloque 1</h2>
+          <p class="muted" id="player-participant-label"></p>
+        </div>
+        <button id="btn-close-player" class="btn btn-outline btn-sm">Cerrar</button>
+      </div>
+
+      <div id="player-medical-banner" class="medical-banner hidden"></div>
+
+      <div class="player-body">
+        <div class="player-progress-row">
+          <span class="exercise-step-label" id="player-step-label">Ejercicio 1 de 6</span>
+          <div class="progress-track"><div class="progress-fill" id="player-progress-fill"></div></div>
+        </div>
+
+        <div class="player-stage">
+          <div class="exercise-visual" id="player-visual"></div>
+          <div class="stage-side">
+            <div class="exercise-countdown" id="player-ex-timer">00:50</div>
+            <div class="total-remaining-label">Restante: <strong id="player-total-timer">05:00</strong></div>
+            <h3 id="player-exercise-name">Nombre del ejercicio</h3>
+          </div>
+        </div>
+
+        <div class="player-controls">
+          <button id="btn-ex-toggle" class="btn btn-primary">Pausar</button>
+          <button id="btn-ex-prev" class="btn btn-outline btn-sm">◀ Anterior</button>
+          <button id="btn-ex-next" class="btn btn-outline btn-sm">Siguiente ▶</button>
+          <button id="btn-ex-skip-medical" class="btn btn-danger-outline btn-sm hidden">Omitir por restricción médica</button>
+        </div>
+
+        <p class="exercise-desc" id="player-exercise-desc">Descripción detallada...</p>
+
+        <details class="ergo-details" id="ergo-details">
+          <summary>Qué estás moviendo · lesiones que evita · cómo respirar</summary>
+          <div class="ergo-cards">
+            <div class="ergo-box ergo-moving">
+              <span class="ergo-title">Qué estás moviendo</span>
+              <p id="player-exercise-moving">-</p>
+            </div>
+            <div class="ergo-box ergo-prevents">
+              <span class="ergo-title">Lesiones que evita</span>
+              <p id="player-exercise-prevents">-</p>
+            </div>
+            <div class="ergo-box ergo-breath">
+              <span class="ergo-title">Respiración y cuidado</span>
+              <p id="player-exercise-breath">-</p>
+            </div>
+          </div>
+        </details>
+      </div>
+    </div>
+      </div>
+
+    <!-- ========================================== -->
+    <!-- MODO GRUPAL (LÍDER DIRIGE LA PAUSA)        -->
+    <!-- ========================================== -->
+    <section id="group-view" class="hidden">
+      <div class="card" id="group-setup">
+        <div class="card-header">
+          <h2>Pausa activa grupal</h2>
+          <div class="header-actions">
+            <button id="btn-fullscreen" class="btn btn-outline btn-sm">Pantalla completa</button>
+            <button id="btn-exit-group" class="btn btn-accent btn-sm">Salir</button>
+          </div>
+        </div>
+        <p class="muted">El líder pone la rutina en pantalla, el grupo la realiza y al terminar se marca quiénes participaron.</p>
+
+        <div class="form-row">
+          <div class="form-group">
+            <label for="group-block">Rutina a realizar</label>
+            <select id="group-block"></select>
+          </div>
+          <div class="form-group">
+            <label for="group-leader">Líder que dirige (opcional)</label>
+            <input type="text" id="group-leader" list="staff-datalist" placeholder="Cédula o nombre" autocomplete="off" />
+            <datalist id="staff-datalist"></datalist>
+          </div>
+          <div class="form-group">
+            <label for="group-area">Área que participa</label>
+            <select id="group-area"><option value="">Todas las áreas</option></select>
+          </div>
+        </div>
+
+        <button id="btn-start-group" class="btn btn-accent btn-lg">▶ Iniciar pausa grupal</button>
+        <p class="aviso-obligatoria">La lista de asistencia aparece <strong>solo al terminar la rutina completa</strong>. No hay forma de marcar asistencia sin hacer la pausa.</p>
+
+        <div id="group-last-acta" class="last-acta hidden">
+          <span id="group-last-acta-text"></span>
+          <button type="button" id="btn-print-acta" class="btn btn-primary btn-sm">Imprimir acta de asistencia</button>
+        </div>
+      </div>
+
+      <div id="group-checklist" class="card hidden">
+        <div class="card-header">
+          <h2>¿Quiénes hicieron la pausa?</h2>
+          <span class="badge badge-active" id="group-count">0 marcados</span>
+        </div>
+        <p class="muted" id="group-routine-label"></p>
+
+        <div class="form-row">
+          <div class="form-group">
+            <label for="group-search">Buscar</label>
+            <input type="text" id="group-search" placeholder="Cédula o nombre..." autocomplete="off" />
+          </div>
+          <div class="form-group">
+            <label for="group-filter-area">Área</label>
+            <select id="group-filter-area"><option value="">Todas las áreas</option></select>
+          </div>
+        </div>
+
+        <p id="group-sign-hint" class="sign-hint-row hidden">Pasa la tablet: cada persona toca su nombre y firma.</p>
+
+        <div class="header-actions" style="margin-bottom:0.8rem;">
+          <button id="btn-group-all" class="btn btn-outline btn-sm">Marcar todos los visibles</button>
+          <button id="btn-group-none" class="btn btn-outline btn-sm">Quitar todos</button>
+        </div>
+
+        <div id="group-list" class="group-list"></div>
+
+        <div class="group-actions">
+          <button id="btn-group-cancel" class="btn btn-outline">Cancelar</button>
+          <button id="btn-group-save" class="btn btn-primary btn-lg">Guardar asistencia</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- ========================================== -->
+    <!-- HISTORIAL PERSONAL DEL TRABAJADOR          -->
+    <!-- ========================================== -->
+    <section id="worker-view" class="hidden">
+      <div class="card">
+        <div class="card-header">
+          <h2>Mi historial de pausas activas</h2>
+          <div class="header-actions">
+            <button id="btn-print-constancia" class="btn btn-outline btn-sm">Imprimir constancia</button>
+            <button id="btn-close-worker" class="btn btn-accent btn-sm">Volver</button>
+          </div>
+        </div>
+
+        <div id="worker-identity" class="worker-identity"></div>
+
+        <div class="stats-grid stats-4" id="worker-stats"></div>
+
+        <h3 class="section-sub">Mis últimos 7 días</h3>
+        <div id="worker-week" class="week-chart"></div>
+
+        <h3 class="section-sub">Detalle de mis pausas registradas</h3>
+        <div class="table-wrap">
+          <table class="data-table">
+            <thead>
+              <tr><th>Fecha</th><th>Hora</th><th>Rutina</th><th>Cómo me sentí</th></tr>
+            </thead>
+            <tbody id="worker-history-body"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- ========================================== -->
+    <!-- PANEL DE ADMINISTRADOR                     -->
+    <!-- ========================================== -->
+    <section id="admin-view" class="hidden">
+      <!-- TAB 1: CUMPLIMIENTO -->
+      <div id="tab-cumplimiento" class="tab-panel active">
+        <div class="stats-grid stats-4">
+          <div class="stat-box"><span class="stat-value" id="stat-staff-count">0</span><span class="stat-label">Total personal</span></div>
+          <div class="stat-box stat-ok"><span class="stat-value" id="stat-yes-count">0</span><span class="stat-label">Sí hicieron</span></div>
+          <div class="stat-box stat-pending"><span class="stat-value" id="stat-no-count">0</span><span class="stat-label">No han hecho</span></div>
+          <div class="stat-box"><span class="stat-value" id="stat-compliance-pct">0%</span><span class="stat-label">% Cumplimiento</span></div>
+          <div class="stat-box"><span class="stat-value" id="stat-today-attendance">0</span><span class="stat-label">Total pausas</span></div>
+          <div class="stat-box stat-alert-box"><span class="stat-value" id="stat-pain-count">0</span><span class="stat-label">Alertas molestia</span></div>
+        </div>
+
+        <div class="card" style="margin-bottom:1.25rem;">
+          <div class="card-header">
+            <h2>Cumplimiento por Área</h2>
+            <div class="header-actions">
+              <button id="btn-sync-admin" class="btn btn-outline btn-sm">↻ Sincronizar ahora</button>
+              <button id="btn-export-excel-full" class="btn btn-primary btn-sm">Reporte Completo Excel (.xlsx)</button>
+            </div>
+          </div>
+          <p class="sync-info" data-state="warn" style="margin:-0.4rem 0 0.9rem;">Sin sincronizar todavía</p>
+          <div class="table-wrap">
+            <table class="data-table">
+              <thead>
+                <tr><th>Área</th><th>Total Personal</th><th>Sí cumplieron</th><th>Pendientes</th><th>% Cumplimiento</th><th>Molestias</th></tr>
+              </thead>
+              <tbody id="area-summary-body"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="card" id="shift-summary-card" style="margin-bottom:1.25rem;">
+          <div class="card-header"><h2>Cumplimiento por turno</h2></div>
+          <div class="table-wrap">
+            <table class="data-table">
+              <thead>
+                <tr><th>Turno</th><th>Horario</th><th>Colaboradores con pausa</th><th>Total pausas</th><th>Molestias</th></tr>
+              </thead>
+              <tbody id="shift-summary-body"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- MORBILIDAD SENTIDA POR SEGMENTO CORPORAL -->
+        <div class="card" style="margin-bottom:1.25rem;">
+          <div class="card-header">
+            <h2>Morbilidad sentida por segmento corporal</h2>
+            <select id="segment-range" class="inline-select">
+              <option value="1">Solo el día consultado</option>
+              <option value="7">Últimos 7 días</option>
+              <option value="30" selected>Últimos 30 días</option>
+              <option value="90">Últimos 90 días</option>
+            </select>
+          </div>
+          <p class="muted" style="margin-top:-0.4rem;">Insumo para el sistema de vigilancia epidemiológica de desórdenes músculo-esqueléticos (DME).</p>
+          <div id="segment-chart" class="segment-chart"></div>
+          <div id="segment-alerts" class="segment-alerts"></div>
+        </div>
+
+        <div class="card">
+          <div class="card-header">
+            <h2>Control de Cumplimiento por Colaborador</h2>
+            <div class="header-actions">
+              <button id="btn-export-compliance" class="btn btn-accent btn-sm">Exportar Excel (.xlsx)</button>
+            </div>
+          </div>
+          <div class="form-row">
+            <div class="form-group">
+              <label for="comp-date">Fecha a consultar</label>
+              <input type="date" id="comp-date" />
+            </div>
+            <div class="form-group">
+              <label for="comp-status-filter">Estado</label>
+              <select id="comp-status-filter">
+                <option value="all">Todos</option>
+                <option value="yes">Solo quienes SÍ hicieron</option>
+                <option value="no">Solo quienes NO han hecho</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label for="comp-search">Buscar</label>
+              <input type="text" id="comp-search" placeholder="Cédula, nombre o área..." />
+            </div>
+          </div>
+          <div class="table-wrap">
+            <table class="data-table">
+              <thead>
+                <tr><th>Cédula</th><th>Nombre</th><th>Área</th><th>Pausas hechas</th><th>Última pausa</th><th>Estado</th></tr>
+              </thead>
+              <tbody id="compliance-table-body"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <!-- TAB 2: HISTORIAL -->
+      <div id="tab-asistencia" class="tab-panel">
+        <div class="card" style="margin-bottom:1.25rem;">
+          <div class="card-header">
+            <h2>Actas de asistencia firmadas</h2>
+            <input type="date" id="acta-date" class="inline-select" />
+          </div>
+          <p class="muted" style="margin-top:-0.4rem;">Cada pausa grupal genera un acta con la firma de quienes participaron. Desde el diálogo de impresión puedes elegir <strong>Guardar como PDF</strong>.</p>
+          <div class="table-wrap">
+            <table class="data-table">
+              <thead>
+                <tr><th>Hora</th><th>Rutina</th><th>Turno</th><th>Dirigió</th><th>Asistentes</th><th>Firmas</th><th></th></tr>
+              </thead>
+              <tbody id="acta-list-body"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="card" style="margin-bottom:1.25rem;">
+          <div class="card-header">
+            <h2>Informe mensual para auditoría</h2>
+          </div>
+          <p class="muted" style="margin-top:-0.4rem;">Dos documentos: el <strong>informe de indicadores</strong> (cumplimiento, áreas, turnos y morbilidad) y la <strong>planilla firmada</strong>, con los días que asistió cada colaborador y su firma. Desde el diálogo de impresión puedes elegir <strong>Guardar como PDF</strong>.</p>
+          <div class="form-row">
+            <div class="form-group">
+              <label for="report-month">Mes del informe</label>
+              <input type="month" id="report-month" />
+            </div>
+            <div class="form-group" style="justify-content:flex-end;">
+              <button id="btn-monthly-report" class="btn btn-primary">Informe mensual de indicadores</button>
+            </div>
+            <div class="form-group" style="justify-content:flex-end;">
+              <button id="btn-monthly-sheet" class="btn btn-accent">Planilla mensual firmada</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-header">
+            <h2>Historial Detallado de Pausas Realizadas</h2>
+            <div class="header-actions">
+              <button id="btn-export-attendance" class="btn btn-accent btn-sm">Exportar Historial Excel (.xlsx)</button>
+              <button id="btn-clear-history" class="btn btn-danger-outline btn-sm">Limpiar historial (todos los dispositivos)</button>
+            </div>
+          </div>
+          <div class="form-row">
+            <div class="form-group">
+              <label for="filter-date">Filtrar por fecha</label>
+              <input type="date" id="filter-date" />
+            </div>
+            <div class="form-group">
+              <label for="filter-area">Filtrar por área</label>
+              <select id="filter-area"><option value="">Todas las áreas</option></select>
+            </div>
+            <div class="form-group">
+              <label for="filter-shift">Filtrar por turno</label>
+              <select id="filter-shift"><option value="">Todos los turnos</option></select>
+            </div>
+          </div>
+          <div class="table-wrap">
+            <table class="data-table">
+              <thead>
+                <tr><th>Fecha y Hora</th><th>Cédula</th><th>Nombre</th><th>Área</th><th>Turno</th><th>Rutina</th><th>Bienestar</th><th>Registro</th></tr>
+              </thead>
+              <tbody id="attendance-history-body"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <!-- TAB 3: PERSONAL -->
+      <div id="tab-personal" class="tab-panel">
+        <div class="grid-2">
+          <div class="card">
+            <h2>Subir Personal Masivamente (Excel)</h2>
+            <p class="muted">Sube un archivo <strong>Excel (.xlsx / .xls)</strong> o CSV con las columnas: <strong>Documento, Nombre, Area, Restriccion</strong> (la última es opcional).</p>
+            <div class="upload-box">
+              <input type="file" id="csv-file-input" accept=".xlsx,.xls,.csv" />
+              <div class="upload-actions">
+                <button id="btn-download-template" class="btn btn-outline btn-sm">Descargar plantilla Excel (.xlsx)</button>
+              </div>
+            </div>
+            <div id="upload-feedback" class="feedback hidden"></div>
+
+            <hr class="divider" />
+
+            <h3>Agregar Colaborador Manualmente</h3>
+            <form id="form-add-staff" class="stack-form">
+              <div class="form-group">
+                <label for="staff-id">Número de Cédula</label>
+                <input type="text" id="staff-id" required placeholder="Ej: 10203040" />
+              </div>
+              <div class="form-group">
+                <label for="staff-name">Nombre completo</label>
+                <input type="text" id="staff-name" required placeholder="Ej: Carlos Pérez" />
+              </div>
+              <div class="form-group">
+                <label for="staff-area">Área / Cargo</label>
+                <input type="text" id="staff-area" required placeholder="Ej: Bodega / Producción" />
+              </div>
+              <div class="form-group">
+                <label for="staff-medical">Recomendaciones o restricciones médicas (opcional)</label>
+                <input type="text" id="staff-medical" placeholder="Ej: Hernia discal L4-L5: no hacer extensión lumbar" />
+                <small class="muted">Si se diligencia, el colaborador verá un aviso antes de iniciar y podrá omitir ejercicios.</small>
+              </div>
+              <button type="submit" class="btn btn-primary">Guardar Colaborador</button>
+            </form>
+          </div>
+
+          <div class="card">
+            <div class="card-header">
+              <h2>Listado de Personal (<span id="staff-total-badge">0</span>)</h2>
+              <button id="btn-export-staff" class="btn btn-outline btn-sm">Exportar Excel (.xlsx)</button>
+            </div>
+            <div class="form-group">
+              <input type="text" id="staff-search" placeholder="Filtrar personal..." />
+            </div>
+            <div class="table-wrap">
+              <table class="data-table">
+                <thead>
+                  <tr><th>Cédula</th><th>Nombre</th><th>Área</th><th>Médica</th><th>Acción</th></tr>
+                </thead>
+                <tbody id="staff-table-body"></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- TAB 4: RUTINAS -->
+      <div id="tab-rutinas" class="tab-panel">
+        <div class="section-header">
+          <h2>Catálogo de Rutinas (4 Bloques · 5+ min cada uno)</h2>
+        </div>
+        <div id="routines-grid" class="routines-grid"></div>
+      </div>
+
+      <!-- TAB 5: CONFIGURACIÓN -->
+      <div id="tab-config" class="tab-panel">
+        <div class="grid-2">
+          <div class="card">
+            <h2>Empresa y Reglas del Programa</h2>
+            <form id="form-settings" class="stack-form">
+              <div class="form-group">
+                <label for="cfg-company">Nombre de la empresa</label>
+                <input type="text" id="cfg-company" placeholder="Ej: Alimentos del Norte S.A.S." />
+              </div>
+              <div class="form-group">
+                <label for="cfg-logo-file">Logo de la empresa (imagen opcional)</label>
+                <input type="file" id="cfg-logo-file" accept="image/*" />
+                <small class="muted">Se reduce y comprime automáticamente para que llegue a todos los dispositivos. Preferiblemente PNG con fondo transparente.</small>
+                <div class="logo-preview-row">
+                  <div class="logo-preview" id="logo-preview"><span class="muted">Sin logo</span></div>
+                  <button type="button" id="btn-remove-logo" class="btn btn-danger-outline btn-sm">Quitar logo</button>
+                </div>
+              </div>
+              <div class="form-group">
+                <label for="cfg-daily-goal">Meta diaria de pausas por colaborador</label>
+                <select id="cfg-daily-goal">
+                  <option value="2">2 pausas por jornada</option>
+                  <option value="3">3 pausas por jornada (turno de 8 horas)</option>
+                  <option value="4">4 pausas por jornada</option>
+                  <option value="5">5 pausas por jornada (turno de 12 horas)</option>
+                  <option value="6">6 pausas por jornada</option>
+                </select>
+              </div>
+
+              <div class="form-group">
+                <label for="cfg-shift-mode">Turnos que maneja la empresa</label>
+                <select id="cfg-shift-mode">
+                  <option value="uno">Un solo turno</option>
+                  <option value="dos">Dos turnos de 12 horas</option>
+                </select>
+                <small class="muted">La rutina y el turno se deciden por la hora en que el colaborador inicia su pausa, así que sirve igual aunque los turnos roten.</small>
+              </div>
+
+              <div id="shifts-editor" class="shifts-editor"></div>
+
+              <div class="form-group">
+                <label for="cfg-signature-mode">Firma de asistencia</label>
+                <select id="cfg-signature-mode">
+                  <option value="ninguna">No pedir firma</option>
+                  <option value="grupal">Exigir firma en pausas grupales</option>
+                  <option value="siempre">Exigir firma siempre (grupal e individual)</option>
+                </select>
+                <small class="muted">La firma se dibuja en pantalla táctil y queda guardada como evidencia en el acta de asistencia.</small>
+              </div>
+
+              <div class="form-group">
+                <label for="cfg-min-gap">Tiempo mínimo entre pausas de un mismo colaborador</label>
+                <select id="cfg-min-gap">
+                  <option value="0">Sin restricción</option>
+                  <option value="30">30 minutos</option>
+                  <option value="60">60 minutos</option>
+                  <option value="90">90 minutos</option>
+                  <option value="120">120 minutos</option>
+                </select>
+                <small class="muted">Evita que se registren varias pausas seguidas para inflar el cumplimiento.</small>
+              </div>
+
+
+              <div class="form-group">
+                <label for="cfg-sst-email">Correo de SST para el resumen diario</label>
+                <input type="text" id="cfg-sst-email" placeholder="sst@empresa.com" />
+                <small class="muted">El Apps Script envía el cierre de turno a este correo. Requiere ejecutar <code>crearDisparadorDiario()</code> una vez.</small>
+              </div>
+
+              <div class="form-group">
+                <label for="cfg-sheets-url">URL de Google Sheets (Apps Script)</label>
+                <input type="text" id="cfg-sheets-url" placeholder="https://script.google.com/macros/s/.../exec" />
+                <small class="muted">Es la URL que termina en <code>/exec</code>. Con ella TODOS los dispositivos comparten los mismos datos.</small>
+              </div>
+
+              <div class="header-actions" style="margin-bottom:0.75rem;">
+                <button type="button" id="btn-test-conn" class="btn btn-outline btn-sm">Probar conexión</button>
+              </div>
+              <div id="conn-feedback" class="feedback hidden"></div>
+
+              <label class="toggle-label" style="margin:0.4rem 0 0.8rem;">
+                <input type="checkbox" id="cfg-allow-skip" /> Permitir saltar ejercicios con "Siguiente" (desactivado por defecto para evitar trampas)
+              </label>
+              <button type="submit" class="btn btn-primary">Guardar Configuración</button>
+            </form>
+
+            <hr class="divider" />
+
+            <h3>Cambiar Clave de Administrador</h3>
+            <form id="form-change-pass" class="stack-form">
+              <div class="form-group">
+                <label for="cfg-pass-current">Clave actual</label>
+                <input type="password" id="cfg-pass-current" required />
+              </div>
+              <div class="form-group">
+                <label for="cfg-pass-new">Nueva clave (mínimo 4 caracteres)</label>
+                <input type="password" id="cfg-pass-new" minlength="4" required />
+              </div>
+              <div class="form-group">
+                <label for="cfg-pass-confirm">Confirmar nueva clave</label>
+                <input type="password" id="cfg-pass-confirm" minlength="4" required />
+              </div>
+              <button type="submit" class="btn btn-secondary btn-sm">Actualizar Clave</button>
+              <div id="pass-feedback" class="feedback hidden"></div>
+            </form>
+
+            <hr class="divider" />
+
+            <h3>Clave de Líder de Pausa Grupal</h3>
+            <p class="muted">Clave aparte para supervisores: les permite dirigir pausas grupales y marcar asistencia, <strong>sin</strong> darles acceso al panel de administrador. Si la dejas vacía, el modo grupal pedirá la clave de administrador.</p>
+            <form id="form-leader-pass" class="stack-form">
+              <div class="form-group">
+                <label for="cfg-leader-pass">Nueva clave de líder (mínimo 4 caracteres)</label>
+                <input type="password" id="cfg-leader-pass" minlength="4" placeholder="Dejar vacío para no cambiarla" />
+              </div>
+              <div class="header-actions">
+                <button type="submit" class="btn btn-secondary btn-sm">Guardar clave de líder</button>
+                <button type="button" id="btn-clear-leader-pass" class="btn btn-danger-outline btn-sm">Eliminar clave de líder</button>
+              </div>
+              <div id="leader-pass-feedback" class="feedback hidden"></div>
+            </form>
+
+            <hr class="divider" />
+
+            <h3>Copia de Seguridad (Respaldo Local)</h3>
+            <p class="muted">Descarga o restaura todo el personal, historial y configuración en un archivo <code>.json</code>.</p>
+            <div class="header-actions">
+              <button id="btn-backup-export" class="btn btn-outline btn-sm">Descargar respaldo (.json)</button>
+              <label class="btn btn-outline btn-sm" style="cursor:pointer;">Restaurar respaldo
+                <input type="file" id="btn-backup-import" accept=".json" class="hidden" />
+              </label>
+            </div>
+          </div>
+
+          <div class="card">
+            <h2>Código QR para Planta / Bodega</h2>
+            <p class="muted">Pega el enlace de tu página para generar el código QR imprimible y fijarlo en las áreas de trabajo.</p>
+            <div class="form-group">
+              <label for="cfg-qr-url">Enlace de la página (GitHub Pages)</label>
+              <input type="text" id="cfg-qr-url" placeholder="https://tu-usuario.github.io/pausas-activas/" />
+            </div>
+            <div class="header-actions" style="margin-bottom:1rem;">
+              <button id="btn-gen-qr" class="btn btn-primary btn-sm">Generar QR</button>
+              <button id="btn-print-qr" class="btn btn-accent btn-sm">Imprimir Cartel QR</button>
+            </div>
+            <div id="qr-preview-box" class="qr-box">
+              <img id="qr-image" alt="Código QR Pausas Activas" />
+              <p id="qr-caption" class="muted" style="margin:0.5rem 0 0;font-size:0.82rem;"></p>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- MODAL: ACCESO AL MODO GRUPAL -->
+  <div id="group-modal" class="modal-overlay hidden">
+    <div class="modal-card">
+      <h2>Modo grupal</h2>
+      <p class="muted">Ingresa la clave de líder (o la de administrador) para dirigir una pausa grupal y registrar la asistencia del equipo.</p>
+      <form id="form-group-login">
+        <div class="form-group">
+          <label for="group-pass-input">Clave</label>
+          <input type="password" id="group-pass-input" required />
+        </div>
+        <div id="group-login-error" class="error-text hidden">Clave incorrecta. Intenta nuevamente.</div>
+        <div class="modal-actions">
+          <button type="button" id="btn-cancel-group" class="btn btn-outline">Cancelar</button>
+          <button type="submit" class="btn btn-primary">Entrar</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL: FIRMA DE ASISTENCIA -->
+  <div id="sign-modal" class="modal-overlay hidden">
+    <div class="modal-card sign-card">
+      <h2>Firma de asistencia</h2>
+      <p class="muted" id="sign-person">—</p>
+      <div class="sign-wrap">
+        <canvas id="sign-pad" class="sign-pad"></canvas>
+        <span class="sign-baseline"></span>
+      </div>
+      <p class="sign-hint">Firma con el dedo dentro del recuadro</p>
+      <div id="sign-error" class="error-text hidden">Aún no has firmado.</div>
+      <div class="modal-actions sign-actions">
+        <button type="button" id="btn-sign-clear" class="btn btn-outline">Borrar</button>
+        <button type="button" id="btn-sign-cancel" class="btn btn-outline">Cancelar</button>
+        <button type="button" id="btn-sign-accept" class="btn btn-primary">Confirmar firma</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: MOLESTIA DE UNA PERSONA EN MODO GRUPAL -->
+  <div id="group-segment-modal" class="modal-overlay hidden">
+    <div class="modal-card" style="text-align:center;">
+      <h2>Molestia reportada</h2>
+      <p class="muted" id="group-segment-name"></p>
+      <div class="segment-buttons">
+        <button type="button" class="btn-group-segment" data-segment="Cuello">Cuello</button>
+        <button type="button" class="btn-group-segment" data-segment="Hombros">Hombros</button>
+        <button type="button" class="btn-group-segment" data-segment="Espalda alta">Espalda alta</button>
+        <button type="button" class="btn-group-segment" data-segment="Espalda baja">Espalda baja</button>
+        <button type="button" class="btn-group-segment" data-segment="Brazos o muñecas">Brazos o muñecas</button>
+        <button type="button" class="btn-group-segment" data-segment="Piernas o rodillas">Piernas o rodillas</button>
+        <button type="button" class="btn-group-segment" data-segment="Pies">Pies</button>
+        <button type="button" class="btn-group-segment" data-segment="Prefiero no decir">Prefiero no decir</button>
+      </div>
+      <div class="modal-actions">
+        <button type="button" id="btn-group-segment-clear" class="btn btn-outline">Quitar la molestia</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: AVISO DE RECOMENDACIONES MÉDICAS -->
+  <div id="medical-modal" class="modal-overlay hidden">
+    <div class="modal-card">
+      <h2>Tienes recomendaciones médicas registradas</h2>
+      <div id="medical-text" class="medical-banner"></div>
+      <p class="muted">Realiza únicamente los ejercicios que tu médico autorizó. Durante la rutina puedes usar el botón <strong>Omitir</strong> y debes suspender ante cualquier dolor.</p>
+      <div class="modal-actions">
+        <button type="button" id="btn-medical-cancel" class="btn btn-outline">Cancelar</button>
+        <button type="button" id="btn-medical-continue" class="btn btn-primary">Entendido, continuar</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: BIENESTAR AL TERMINAR -->
+  <div id="feeling-modal" class="modal-overlay hidden">
+    <div class="modal-card" style="text-align:center;">
+      <div id="feeling-step-1">
+        <h2>¡Pausa Activa Completada!</h2>
+        <p class="muted" id="feeling-worker-name">¿Cómo te sientes hoy después de tu pausa?</p>
+        <div class="feeling-buttons">
+          <button type="button" class="btn-feeling feeling-ok" data-feeling="Bien">Me siento bien</button>
+          <button type="button" class="btn-feeling feeling-tired" data-feeling="Cansado">Algo cansado</button>
+          <button type="button" class="btn-feeling feeling-pain" data-feeling="Con molestia física">Con molestia física</button>
+        </div>
+        <p class="muted" style="font-size:0.78rem;margin-top:0.75rem;">Selecciona una opción para guardar tu registro de asistencia.</p>
+      </div>
+
+      <div id="feeling-step-2" class="hidden">
+        <h2>¿En qué parte sientes la molestia?</h2>
+        <p class="muted">Esta información es confidencial y permite a SST hacer seguimiento.</p>
+        <div class="segment-buttons">
+          <button type="button" class="btn-segment" data-segment="Cuello">Cuello</button>
+          <button type="button" class="btn-segment" data-segment="Hombros">Hombros</button>
+          <button type="button" class="btn-segment" data-segment="Espalda alta">Espalda alta</button>
+          <button type="button" class="btn-segment" data-segment="Espalda baja">Espalda baja</button>
+          <button type="button" class="btn-segment" data-segment="Brazos o muñecas">Brazos o muñecas</button>
+          <button type="button" class="btn-segment" data-segment="Piernas o rodillas">Piernas o rodillas</button>
+          <button type="button" class="btn-segment" data-segment="Pies">Pies</button>
+          <button type="button" class="btn-segment" data-segment="Prefiero no decir">Prefiero no decir</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: ACCESO ADMINISTRADOR -->
+  <div id="admin-modal" class="modal-overlay hidden">
+    <div class="modal-card">
+      <h2>Acceso Administrador</h2>
+      <p class="muted">Ingresa la clave de administrador para ver el cumplimiento, historial y cargar personal.</p>
+      <form id="form-admin-login">
+        <div class="form-group">
+          <label for="admin-pass-input">Clave de acceso</label>
+          <input type="password" id="admin-pass-input" placeholder="Ingresa la clave de administrador" required />
+        </div>
+        <div id="admin-login-error" class="error-text hidden">Clave incorrecta. Intenta nuevamente.</div>
+        <div class="modal-actions">
+          <button type="button" id="btn-cancel-admin" class="btn btn-outline">Cancelar</button>
+          <button type="submit" class="btn btn-primary">Ingresar</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <div id="toast" class="toast hidden"></div>
+
+  <div id="update-banner" class="update-banner hidden">
+    Hay una versión nueva disponible.
+    <button type="button" id="btn-reload-app" class="btn btn-accent btn-sm">Actualizar ahora</button>
+  </div>
+
+  <script src="https://cdn.sheetjs.com/xlsx-0.20.2/package/dist/xlsx.full.min.js"></script>
+  <script src="illustrations.js?v=9"></script>
+  <script src="routines.js?v=9"></script>
+  <script src="demo-data.js?v=9"></script>
+  <script src="app.js?v=9"></script>
+</body>
+</html>
