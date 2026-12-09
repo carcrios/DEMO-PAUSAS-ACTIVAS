@@ -2153,3 +2153,67 @@ body.en-pausa .demo-bar { display: none; }
   .demo-bar { font-size: 0.75rem; padding: 0.45rem 0.7rem; }
   .demo-bar-text { flex: 1; min-width: 0; }
 }
+
+/* Las filas de asistencia no deben encogerse: con la firma dentro,
+   el contenido mide más que el alto mínimo y se desbordaba. */
+.group-row {
+  flex-shrink: 0;
+  align-items: start;
+}
+
+.group-row .group-check,
+.group-row .group-flag { align-self: center; }
+
+
+/* ---------------------------------------------------------------
+   Accesos de prueba de la demostración
+   --------------------------------------------------------------- */
+.demo-accesos {
+  margin-top: 0.85rem;
+  padding: 0.8rem 0.85rem;
+  border: 1px dashed var(--border, #cbd5e1);
+  border-radius: 12px;
+  background: rgba(15, 118, 110, 0.05);
+  text-align: left;
+}
+.demo-accesos-titulo {
+  font-size: 0.78rem;
+  font-weight: 700;
+  letter-spacing: 0.3px;
+  text-transform: uppercase;
+  color: var(--accent, #0f766e);
+  margin-bottom: 0.55rem;
+}
+.demo-acceso {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  grid-template-areas: "nombre ced" "nota ced";
+  gap: 0 0.6rem;
+  width: 100%;
+  text-align: left;
+  padding: 0.55rem 0.7rem;
+  margin-bottom: 0.4rem;
+  border: 1px solid var(--border, #cbd5e1);
+  border-radius: 10px;
+  background: #fff;
+  cursor: pointer;
+  font: inherit;
+  color: inherit;
+}
+.demo-acceso:hover { border-color: var(--accent, #0f766e); }
+.demo-acceso-nombre { grid-area: nombre; font-weight: 600; font-size: 0.92rem; }
+.demo-acceso-nota { grid-area: nota; font-size: 0.75rem; color: var(--muted, #64748b); }
+.demo-acceso-ced {
+  grid-area: ced;
+  align-self: center;
+  font-variant-numeric: tabular-nums;
+  font-weight: 700;
+  font-size: 0.9rem;
+  color: var(--accent, #0f766e);
+}
+.demo-accesos-pie {
+  font-size: 0.72rem;
+  line-height: 1.45;
+  color: var(--muted, #64748b);
+  margin-top: 0.5rem;
+}

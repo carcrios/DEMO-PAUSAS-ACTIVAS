@@ -11,7 +11,13 @@
 
 window.DEMO_ACTIVO = true;
 
-const DEMO_VERSION = "demo-2026-12";
+const DEMO_VERSION = "demo-2026-12b";
+
+// Intervalo mínimo entre pausas de la demostración, y margen sin datos antes de
+// la hora actual: si sembramos una pausa hace un rato, quien abra la página
+// choca de entrada con el bloqueo por intervalo y no puede probar nada.
+const DEMO_GAP_MIN = 60;
+const MARGEN_LIBRE_MS = (DEMO_GAP_MIN + 15) * 60 * 1000;
 const DEMO_DIAS = 21;
 
 const DEMO_EMPRESA = "Alimentos del Norte S.A.S.";
@@ -101,7 +107,10 @@ function generarAsistenciaDemo() {
       const gente = DEMO_STAFF.filter(function (p) { return p.turno === ti; });
 
       turno.slots.forEach(function (hora, si) {
-        if (demoMomento(dia, hora) > ahora) return;          // aún no ha ocurrido
+        // Se deja libre la franja más reciente: si sembráramos una pausa hace
+        // cinco minutos, quien abra la demostración choca de entrada con el
+        // bloqueo por intervalo mínimo y no puede probar nada.
+        if (demoMomento(dia, hora) > ahora - MARGEN_LIBRE_MS) return;
 
         const sesion = "demo-" + iso + "-t" + ti + "-s" + si;
         const rutina = rutinas ? rutinas[si % rutinas.length].name : "Bloque " + ((si % 4) + 1);
@@ -163,7 +172,7 @@ function sembrarDemo() {
     dailyGoal: 5,
     adminPassHash: "",
     leaderPassHash: "",
-    minGapMinutes: 60,
+    minGapMinutes: DEMO_GAP_MIN,
     sstEmail: "",
     shiftMode: "dos",
     shifts: DEMO_TURNOS,
@@ -215,4 +224,79 @@ try {
   acomodar();
   window.addEventListener("resize", acomodar);
   window.addEventListener("orientationchange", acomodar);
+})();
+
+
+// ---------------------------------------------------------------------------
+// Accesos de prueba: sin esto nadie sabe qué cédula digitar en la demostración
+// ---------------------------------------------------------------------------
+(function () {
+  const SUGERIDOS = [
+    { id: "10000001", etiqueta: "Marcela Ospina", nota: "Producción · cumple casi siempre" },
+    { id: "10000006", etiqueta: "Óscar Iván Bedoya", nota: "Bodega · tiene restricción médica" },
+    { id: "10000007", etiqueta: "Luz Marina Trujillo", nota: "Bodega · casi no hace pausas" }
+  ];
+
+  function montar() {
+    const form = document.getElementById("form-cedula-start");
+    const input = document.getElementById("cedula-input");
+    if (!form || !input || document.getElementById("demo-accesos")) return;
+
+    const caja = document.createElement("div");
+    caja.id = "demo-accesos";
+    caja.className = "demo-accesos";
+
+    const titulo = document.createElement("div");
+    titulo.className = "demo-accesos-titulo";
+    titulo.textContent = "Para probar, toca una persona:";
+    caja.appendChild(titulo);
+
+    SUGERIDOS.forEach(function (s) {
+      const b = document.createElement("button");
+      b.type = "button";
+      b.className = "demo-acceso";
+      b.innerHTML = '<span class="demo-acceso-nombre">' + s.etiqueta + "</span>" +
+                    '<span class="demo-acceso-ced">' + s.id + "</span>" +
+                    '<span class="demo-acceso-nota">' + s.nota + "</span>";
+      b.addEventListener("click", function () {
+        input.value = s.id;
+        input.dispatchEvent(new Event("input", { bubbles: true }));
+        input.focus();
+      });
+      caja.appendChild(b);
+    });
+
+    const pie = document.createElement("div");
+    pie.className = "demo-accesos-pie";
+    pie.textContent = "Hay 18 personas de ejemplo, de la 10000001 a la 10000018. El modo grupal no pide clave; el panel de administración usa admin123.";
+    caja.appendChild(pie);
+
+    form.insertAdjacentElement("afterend", caja);
+  }
+
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", montar);
+  } else {
+    montar();
+  }
+})();
+
+
+// La pestaña de actas abre en la fecha de hoy, que a primera hora todavía no
+// tiene pausas. En la demostración se posiciona en el último día completo.
+(function () {
+  function ultimoDiaCompleto() {
+    const d = new Date();
+    d.setDate(d.getDate() - 1);
+    return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
+  }
+  function montar() {
+    const campo = document.getElementById("acta-date");
+    if (!campo) return;
+    // Se impone sobre el valor que la app pone al arrancar (hoy), que a primera
+    // hora todavía no tiene actas que mostrar.
+    campo.value = ultimoDiaCompleto();
+    campo.dispatchEvent(new Event("change", { bubbles: true }));
+  }
+  window.addEventListener("load", function () { setTimeout(montar, 300); });
 })();
