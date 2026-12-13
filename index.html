@@ -9,7 +9,7 @@
   <link rel="manifest" href="manifest.json" />
   <link rel="apple-touch-icon" href="icon-192.png" />
   <link rel="icon" href="icon-192.png" />
-  <link rel="stylesheet" href="styles.css?v=10" />
+  <link rel="stylesheet" href="styles.css?v=13" />
 </head>
 <body>
   <div class="demo-bar">
@@ -52,25 +52,45 @@
     <!-- ========================================== -->
     <section id="kiosk-view">
       <div class="grid-2">
-        <div class="card kiosk-card">
-          <div class="card-header">
-            <h2>Iniciar Pausa Activa</h2>
+        <div class="hero-entrada">
+          <div class="hero-top">
             <span class="badge badge-active" id="kiosk-block-badge">Bloque 1 de 4</span>
+            <span class="hero-reloj"><span id="hero-turno">—</span> · <span id="hero-hora">--:--</span></span>
           </div>
-          <p class="muted">Ingresa tu <strong>número de cédula</strong> para iniciar tu pausa activa de 5 minutos. Al terminar quedará registrada automáticamente.</p>
 
-          <form id="form-cedula-start" class="kiosk-form">
-            <div class="form-group">
-              <label for="cedula-input">Número de Cédula / Documento</label>
-              <input type="text" id="cedula-input" inputmode="numeric" placeholder="Ej: 10000001" autocomplete="off" required />
+          <div class="hero-titulo">
+            <h2>¿Quién hace<br/>la pausa?</h2>
+            <p id="hero-sub">—</p>
+          </div>
+
+          <div class="hero-tarjeta">
+            <form id="form-cedula-start" class="kiosk-form">
+              <div class="form-group">
+                <label for="cedula-input">Número de cédula</label>
+                <input type="text" id="cedula-input" inputmode="numeric" placeholder="Ej: 10203040" autocomplete="off" required />
+              </div>
+              <div id="cedula-preview" class="cedula-preview hidden"></div>
+              <button type="submit" id="btn-start-break" class="btn btn-accent btn-lg">▶ Empezar · 5 minutos</button>
+              <button type="button" id="btn-my-history" class="btn btn-outline btn-lg hidden">Ver mi historial de pausas</button>
+            </form>
+          </div>
+
+          <button type="button" id="btn-group-mode" class="hero-link">Pausa grupal dirigida por un líder <span>&rsaquo;</span></button>
+
+          <div class="hero-jornada">
+            <div class="hero-jornada-fila">
+              <span id="jornada-label">Franjas del turno</span>
+              <span id="jornada-conteo">—</span>
             </div>
-            <div id="cedula-preview" class="cedula-preview hidden"></div>
-            <button type="submit" id="btn-start-break" class="btn btn-accent btn-lg">▶ Empezar Pausa Activa</button>
-            <button type="button" id="btn-my-history" class="btn btn-outline btn-lg hidden">Ver mi historial de pausas</button>
-          </form>
+            <div class="hero-pasos" id="jornada-pasos"></div>
+            <div class="hero-jornada-fila" style="margin-top:0.55rem;">
+              <span>Siguiente franja</span>
+              <span class="hero-destacado" id="jornada-siguiente">--:--</span>
+            </div>
+          </div>
+        </div>
 
-          <button type="button" id="btn-group-mode" class="btn btn-secondary btn-lg" style="margin-top:0.65rem;">Modo grupal · dirigido por un líder</button>
-
+        <div class="card kiosk-ajustes">
           <div class="kiosk-footer-row">
             <label class="toggle-label">
               <input type="checkbox" id="chk-sound" checked /> Alerta sonora (inicio y fin)
@@ -79,7 +99,6 @@
               <input type="checkbox" id="chk-voice" checked /> Guía por voz en español
             </label>
           </div>
-
           <div class="sync-row">
             <p class="sync-info" data-state="warn">Sin sincronizar todavía</p>
             <button type="button" id="btn-sync-kiosk" class="btn btn-outline btn-sm">↻ Actualizar base</button>
@@ -115,7 +134,7 @@
     </section>
 
     <!-- REPRODUCTOR DE PAUSA ACTIVA GUIADA -->
-    <div id="guided-player" class="card player-card hidden">
+    <div id="guided-player" class="player-card player-full hidden">
       <div class="player-header">
         <div class="player-head-text">
           <span class="badge badge-active">PAUSA ACTIVA EN CURSO</span>
@@ -128,28 +147,38 @@
       <div id="player-medical-banner" class="medical-banner hidden"></div>
 
       <div class="player-body">
+        <!-- La barra de progreso se conserva oculta: el anillo la reemplaza a la
+             vista, pero varias rutinas de la app siguen escribiendo en ella. -->
         <div class="player-progress-row">
           <span class="exercise-step-label" id="player-step-label">Ejercicio 1 de 6</span>
           <div class="progress-track"><div class="progress-fill" id="player-progress-fill"></div></div>
         </div>
 
-        <div class="player-stage">
-          <div class="exercise-visual" id="player-visual"></div>
-          <div class="stage-side">
-            <div class="exercise-countdown" id="player-ex-timer">00:50</div>
-            <div class="total-remaining-label">Restante: <strong id="player-total-timer">05:00</strong></div>
-            <h3 id="player-exercise-name">Nombre del ejercicio</h3>
-          </div>
+        <div class="player-anillo">
+          <svg viewBox="0 0 150 150" aria-hidden="true">
+            <circle cx="75" cy="75" r="66" fill="none" stroke="rgba(255,255,255,.12)" stroke-width="9"/>
+            <circle id="player-ring" cx="75" cy="75" r="66" fill="none" stroke="#FF5A1F" stroke-width="9"
+                    stroke-linecap="round" stroke-dasharray="414.7" stroke-dashoffset="0"
+                    transform="rotate(-90 75 75)"/>
+          </svg>
+          <div class="exercise-countdown" id="player-ex-timer">00:50</div>
         </div>
+        <div class="total-remaining-label">Restante: <strong id="player-total-timer">05:00</strong></div>
+
+        <div class="exercise-visual" id="player-visual"></div>
+
+        <h3 id="player-exercise-name">Nombre del ejercicio</h3>
+        <div class="exercise-zone" id="player-exercise-zone"></div>
+        <div class="player-puntos" id="player-dots"></div>
+
+        <p class="exercise-desc" id="player-exercise-desc">Descripción detallada...</p>
 
         <div class="player-controls">
-          <button id="btn-ex-toggle" class="btn btn-primary">Pausar</button>
           <button id="btn-ex-prev" class="btn btn-outline btn-sm">◀ Anterior</button>
+          <button id="btn-ex-toggle" class="btn btn-primary">Pausar</button>
           <button id="btn-ex-next" class="btn btn-outline btn-sm">Siguiente ▶</button>
           <button id="btn-ex-skip-medical" class="btn btn-danger-outline btn-sm hidden">Omitir por restricción médica</button>
         </div>
-
-        <p class="exercise-desc" id="player-exercise-desc">Descripción detallada...</p>
 
         <details class="ergo-details" id="ergo-details">
           <summary>Qué estás moviendo · lesiones que evita · cómo respirar</summary>
@@ -181,7 +210,7 @@
           <h2>Pausa activa grupal</h2>
           <div class="header-actions">
             <button id="btn-fullscreen" class="btn btn-outline btn-sm">Pantalla completa</button>
-            <button id="btn-exit-group" class="btn btn-accent btn-sm">Salir</button>
+            <button id="btn-exit-group" class="btn btn-outline btn-sm">Salir</button>
           </div>
         </div>
         <p class="muted">El líder pone la rutina en pantalla, el grupo la realiza y al terminar se marca quiénes participaron.</p>
@@ -283,13 +312,41 @@
     <section id="admin-view" class="hidden">
       <!-- TAB 1: CUMPLIMIENTO -->
       <div id="tab-cumplimiento" class="tab-panel active">
-        <div class="stats-grid stats-4">
-          <div class="stat-box"><span class="stat-value" id="stat-staff-count">0</span><span class="stat-label">Total personal</span></div>
-          <div class="stat-box stat-ok"><span class="stat-value" id="stat-yes-count">0</span><span class="stat-label">Sí hicieron</span></div>
-          <div class="stat-box stat-pending"><span class="stat-value" id="stat-no-count">0</span><span class="stat-label">No han hecho</span></div>
-          <div class="stat-box"><span class="stat-value" id="stat-compliance-pct">0%</span><span class="stat-label">% Cumplimiento</span></div>
-          <div class="stat-box"><span class="stat-value" id="stat-today-attendance">0</span><span class="stat-label">Total pausas</span></div>
-          <div class="stat-box stat-alert-box"><span class="stat-value" id="stat-pain-count">0</span><span class="stat-label">Alertas molestia</span></div>
+        <div class="panel-top">
+          <div class="card panel-hero">
+            <span class="panel-hero-k">Cumplimiento del día</span>
+            <div class="panel-anillo">
+              <svg viewBox="0 0 168 168" aria-hidden="true">
+                <circle cx="84" cy="84" r="68" fill="none" stroke="#eef0f4" stroke-width="14"/>
+                <circle id="comp-ring" cx="84" cy="84" r="68" fill="none" stroke="#FF5A1F" stroke-width="14"
+                        stroke-linecap="round" stroke-dasharray="427.3" stroke-dashoffset="427.3"
+                        transform="rotate(-90 84 84)"/>
+              </svg>
+              <div class="panel-anillo-centro">
+                <span class="stat-value" id="stat-compliance-pct">0%</span>
+                <span class="panel-anillo-sub"><span id="stat-yes-count">0</span> de <span id="stat-staff-count">0</span></span>
+              </div>
+            </div>
+            <p class="panel-hero-meta" id="comp-meta">—</p>
+          </div>
+
+          <div class="panel-col">
+            <div class="card panel-tendencia">
+              <div class="panel-tendencia-head">
+                <h3>Últimos 7 días</h3>
+                <span class="muted" id="trend-rango">—</span>
+              </div>
+              <svg id="trend-svg" viewBox="0 0 420 92" preserveAspectRatio="none" role="img"
+                   aria-label="Tendencia de cumplimiento de los últimos siete días"></svg>
+              <div class="trend-dias" id="trend-dias"></div>
+            </div>
+
+            <div class="stats-grid stats-3">
+              <div class="stat-box stat-pending"><span class="stat-value" id="stat-no-count">0</span><span class="stat-label">No han hecho</span></div>
+              <div class="stat-box"><span class="stat-value" id="stat-today-attendance">0</span><span class="stat-label">Total pausas</span></div>
+              <div class="stat-box stat-alert-box"><span class="stat-value" id="stat-pain-count">0</span><span class="stat-label">Alertas molestia</span></div>
+            </div>
+          </div>
         </div>
 
         <div class="card" style="margin-bottom:1.25rem;">
@@ -688,7 +745,23 @@
   </div>
 
   <!-- MODAL: FIRMA DE ASISTENCIA -->
-  <div id="sign-modal" class="modal-overlay hidden">
+  <!-- PANTALLA DE CIERRE: confirma, resume y despide -->
+  <div id="cierre-view" class="cierre-view hidden">
+    <div class="cierre-caja">
+      <div class="cierre-tick">✓</div>
+      <h2>Pausa completada</h2>
+      <p class="cierre-detalle" id="cierre-detalle">—</p>
+      <div class="cierre-cifras">
+        <div class="cierre-cifra"><span class="v" id="cierre-hoy">—</span><span class="k">Hoy</span></div>
+        <div class="cierre-cifra"><span class="v" id="cierre-mes">—</span><span class="k">Este mes</span></div>
+        <div class="cierre-cifra"><span class="v" id="cierre-siguiente">—</span><span class="k">Siguiente</span></div>
+      </div>
+      <p class="cierre-firma hidden" id="cierre-firma">Firma registrada</p>
+      <button type="button" id="btn-cierre-listo" class="btn btn-accent btn-lg">Listo</button>
+    </div>
+  </div>
+
+  <div id="sign-modal" class="modal-overlay sign-sheet hidden">
     <div class="modal-card sign-card">
       <h2>Firma de asistencia</h2>
       <p class="muted" id="sign-person">—</p>
@@ -798,9 +871,9 @@
   </div>
 
   <script src="https://cdn.sheetjs.com/xlsx-0.20.2/package/dist/xlsx.full.min.js"></script>
-  <script src="illustrations.js?v=10"></script>
-  <script src="routines.js?v=10"></script>
-  <script src="demo-data.js?v=10"></script>
-  <script src="app.js?v=10"></script>
+  <script src="illustrations.js?v=13"></script>
+  <script src="routines.js?v=13"></script>
+  <script src="demo-data.js?v=13"></script>
+  <script src="app.js?v=13"></script>
 </body>
 </html>

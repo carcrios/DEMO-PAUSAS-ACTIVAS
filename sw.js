@@ -3,16 +3,21 @@
  * Permite abrir y usar la app sin señal en planta o bodega.
  * Al cambiar archivos, sube CACHE_VERSION para forzar la actualización.
  * ========================================================== */
-const CACHE_VERSION = "pausas-sst-demo-v2";
+const CACHE_VERSION = "pausas-sst-demo-v5";
 
 const APP_SHELL = [
   "./",
   "./index.html",
-  "./styles.css?v=9",
-  "./illustrations.js?v=9",
-  "./routines.js?v=9",
-  "./demo-data.js?v=9",
-  "./app.js?v=9",
+  "./styles.css?v=13",
+  "./illustrations.js?v=13",
+  "./routines.js?v=13",
+  "./demo-data.js?v=13",
+  "./app.js?v=13",
+  "./fonts/plus-jakarta-sans-latin-700-normal.woff2",
+  "./fonts/plus-jakarta-sans-latin-800-normal.woff2",
+  "./fonts/inter-latin-400-normal.woff2",
+  "./fonts/inter-latin-500-normal.woff2",
+  "./fonts/inter-latin-600-normal.woff2",
   "./manifest.json",
   "./icon-192.png",
   "./icon-512.png",

@@ -80,6 +80,7 @@ let activeRoutine = null;
 let activeParticipant = null;
 let currentExIndex = 0;
 let exRemaining = 0;
+let exDuracion = 0;   // duración del ejercicio en curso, para el anillo
 let exInterval = null;
 let exPaused = false;
 let pendingCompletedRecord = null;
@@ -351,6 +352,60 @@ function renderSchedule() {
   badge.className = `badge ${next.tomorrow ? "badge-idle" : "badge-active"}`;
 }
 
+// ---------------------------------------------------------------------------
+// Encabezado de la pantalla de entrada: dice qué toca antes de digitar nada.
+// ---------------------------------------------------------------------------
+function renderHero() {
+  const ahora = new Date();
+  const info = blockForTime(ahora);
+  const rutina = ROUTINES[info.routineIndex];
+
+  const elHora = document.getElementById("hero-hora");
+  if (!elHora) return;                      // la vista no está montada
+  elHora.textContent = `${pad2(ahora.getHours())}:${pad2(ahora.getMinutes())}`;
+  document.getElementById("hero-turno").textContent = shiftNameForTime(ahora);
+
+  // El nombre del bloque viene como "Bloque 2: Hombros, Espalda Alta y Cuello"
+  const partes = String(rutina.name).split(":");
+  const zona = (partes[1] || partes[0]).trim();
+  document.getElementById("hero-sub").innerHTML =
+    `Franja de las ${escapeHTML(info.slot)} · Bloque ${info.routineIndex + 1}<br/>${escapeHTML(zona)}`;
+
+  document.getElementById("jornada-siguiente").textContent = nextSlotInfo(ahora).label;
+  renderJornada(findPerson(cedulaInput ? cedulaInput.value.trim() : ""));
+}
+
+// Antes de identificarse no se puede saber cuántas pausas lleva ESA persona,
+// así que se muestra el avance de las franjas del turno. Al digitar una cédula
+// válida, la misma barra pasa a mostrar la jornada de quien va a hacerla.
+function renderJornada(persona) {
+  const pasos = document.getElementById("jornada-pasos");
+  if (!pasos) return;
+  let total, hechos, etiqueta;
+
+  if (persona) {
+    total = Math.max(1, Number(settings.dailyGoal) || 3);
+    const hoy = jornadaISO();
+    hechos = attendance.filter(r => r.date === hoy && String(r.id) === String(persona.id)).length;
+    etiqueta = "Tu jornada de hoy";
+  } else {
+    const info = blockForTime();
+    total = Math.max(1, shiftSlots(info.shiftIndex).length);
+    hechos = info.slotIndex + 1;
+    etiqueta = "Franjas del turno";
+  }
+
+  document.getElementById("jornada-label").textContent = etiqueta;
+  document.getElementById("jornada-conteo").textContent = `${Math.min(hechos, total)} de ${total}`;
+
+  const clave = `${etiqueta}|${hechos}|${total}`;
+  if (pasos.dataset.clave === clave) return;   // no repintar cada segundo
+  pasos.dataset.clave = clave;
+  pasos.innerHTML = Array.from({ length: total }, (_, i) =>
+    `<i class="hero-paso${i < hechos ? " ok" : ""}"></i>`).join("");
+}
+
+setInterval(renderHero, 1000);
 setInterval(renderSchedule, 1000);
 
 // ==========================================================
@@ -660,7 +715,7 @@ function renderCedulaPreview() {
   cedulaPreview.innerHTML = `<strong>${escapeHTML(found.name)}</strong> · ${escapeHTML(found.area)}<br/><span style="font-size:0.82rem;">${estado}</span>`;
 }
 
-cedulaInput.addEventListener("input", renderCedulaPreview);
+cedulaInput.addEventListener("input", () => { renderCedulaPreview(); renderHero(); });
 
 document.getElementById("form-cedula-start").addEventListener("submit", async e => {
   e.preventDefault();
@@ -720,6 +775,7 @@ document.getElementById("btn-sync-kiosk").addEventListener("click", async () => 
 // ==========================================================
 function ocultarReproductor() {
   document.getElementById("guided-player").classList.add("hidden");
+  document.body.classList.remove("rutina-abierta");
   document.body.classList.remove("en-pausa");
 }
 
@@ -731,6 +787,7 @@ function startGuidedBreak(opciones) {
   exPaused = false;
 
   document.getElementById("guided-player").classList.remove("hidden");
+  document.body.classList.add("rutina-abierta");
   document.getElementById("player-routine-title").textContent = activeRoutine.name;
 
   const etiqueta = document.getElementById("player-participant-label");
@@ -773,11 +830,39 @@ function calcTotalRemaining() {
   return total;
 }
 
+// ---------------------------------------------------------------------------
+// Anillo de progreso, zona del cuerpo y puntos de avance del reproductor.
+// ---------------------------------------------------------------------------
+const ANILLO_LARGO = 2 * Math.PI * 66;   // r = 66 en el SVG
+
+function pintarAnillo(fraccion) {
+  const aro = document.getElementById("player-ring");
+  if (!aro) return;
+  const f = Math.max(0, Math.min(1, Number(fraccion) || 0));
+  aro.setAttribute("stroke-dashoffset", String(ANILLO_LARGO * (1 - f)));
+}
+
+function pintarPuntos(idx, total) {
+  const cont = document.getElementById("player-dots");
+  if (!cont) return;
+  cont.innerHTML = Array.from({ length: total }, (_, i) => {
+    const clase = i < idx ? "hecho" : (i === idx ? "actual" : "");
+    return `<i class="player-punto ${clase}"></i>`;
+  }).join("");
+}
+
+function pintarZona(ex) {
+  const el = document.getElementById("player-exercise-zone");
+  if (!el) return;
+  el.textContent = String(ex.zone || "").toUpperCase();
+}
+
 function loadExercise(idx) {
   clearInterval(exInterval);
   currentExIndex = idx;
   const ex = activeRoutine.exercises[idx];
   exRemaining = ex.duration;
+  exDuracion = ex.duration;
   exPaused = false;
 
   if (typeof mountExerciseAnimator === "function") {
@@ -798,6 +883,9 @@ function loadExercise(idx) {
   document.getElementById("player-total-timer").textContent = formatMS(calcTotalRemaining());
   document.getElementById("btn-ex-toggle").textContent = "Pausar";
   document.getElementById("player-progress-fill").style.width = `${(idx / activeRoutine.exercises.length) * 100}%`;
+  pintarPuntos(idx, activeRoutine.exercises.length);
+  pintarZona(ex);
+  pintarAnillo(1);
 
   const showSkip = Boolean(settings.allowSkip) && !groupMode;
   document.getElementById("btn-ex-prev").classList.toggle("hidden", !showSkip);
@@ -814,6 +902,7 @@ function loadExercise(idx) {
     if (exPaused) return;
     exRemaining--;
     document.getElementById("player-ex-timer").textContent = formatMS(exRemaining);
+    pintarAnillo(exDuracion ? exRemaining / exDuracion : 0);
     document.getElementById("player-total-timer").textContent = formatMS(calcTotalRemaining());
     if (exRemaining === 3) speakSpanish("Tres, dos, uno");
     if (exRemaining > 0 && exRemaining <= 3) playBeep(660, 0.12);
@@ -873,7 +962,48 @@ function finishGuidedBreak() {
   activeRoutine = null;
 }
 
-async function guardarRegistro(record) {
+// ---------------------------------------------------------------------------
+// Pantalla de cierre: confirma la pausa y responde de una vez las tres cosas
+// que el trabajador tenía que ir a buscar al historial.
+// ---------------------------------------------------------------------------
+function mostrarCierre(registro, firmada) {
+  const vista = document.getElementById("cierre-view");
+  if (!vista) { showToast(`¡Gracias ${registro.name}! Tu pausa activa quedó registrada.`); return; }
+
+  const meta = Math.max(1, Number(settings.dailyGoal) || 3);
+  const hoy = jornadaISO();
+  const deHoy = attendance.filter(r => r.date === hoy && String(r.id) === String(registro.id)).length;
+  const mes = String(hoy).slice(0, 7);
+  const delMes = attendance.filter(r => String(r.date).slice(0, 7) === mes && String(r.id) === String(registro.id)).length;
+
+  document.getElementById("cierre-detalle").textContent =
+    `${registro.name} · ${registro.routine} · ${registro.time}`;
+  document.getElementById("cierre-hoy").textContent = `${deHoy} de ${meta}`;
+  document.getElementById("cierre-mes").textContent = String(delMes);
+  document.getElementById("cierre-siguiente").textContent = nextSlotInfo().label;
+  document.getElementById("cierre-firma").classList.toggle("hidden", !firmada);
+
+  vista.classList.remove("hidden");
+  document.body.classList.add("rutina-abierta");
+  speakSpanish(`Gracias ${registro.name}. Tu pausa quedó registrada.`);
+
+  clearTimeout(mostrarCierre._t);
+  mostrarCierre._t = setTimeout(cerrarCierre, 12000);   // no deja la pantalla ocupada
+}
+
+function cerrarCierre() {
+  clearTimeout(mostrarCierre._t);
+  const vista = document.getElementById("cierre-view");
+  if (vista) vista.classList.add("hidden");
+  document.body.classList.remove("rutina-abierta");
+}
+
+document.addEventListener("DOMContentLoaded", () => {
+  const b = document.getElementById("btn-cierre-listo");
+  if (b) b.addEventListener("click", cerrarCierre);
+});
+
+async function guardarRegistro(record, firmada) {
   attendance.unshift(record);
   saveJSON(STORAGE_KEYS.ATTENDANCE, attendance);
   pending.push(record);
@@ -888,7 +1018,7 @@ async function guardarRegistro(record) {
   cedulaPreview.classList.add("hidden");
   btnMyHistory.classList.add("hidden");
   refreshAll();
-  showToast(`¡Gracias ${nombre}! Tu pausa activa quedó registrada.`);
+  mostrarCierre(record, firmada);
 
   setSyncState(true, "Guardando registro en la base compartida...");
   await flushPending();
@@ -905,7 +1035,7 @@ function cerrarRegistroIndividual(registro) {
   document.getElementById("feeling-modal").classList.add("hidden");
   abrirFirma(
     { name: registro.name, id: registro.id },
-    data => { encolarFirma(registro, data); guardarRegistro(registro); },
+    data => { encolarFirma(registro, data); guardarRegistro(registro, true); },
     () => {
       // Si no firma, la pausa igual queda registrada pero marcada sin firma
       showToast("Pausa registrada SIN firma. Quedará señalada en el acta.");
@@ -1293,6 +1423,8 @@ function renderCompliance() {
         <td>${a.pain > 0 ? `<span class="badge badge-no">${a.pain}</span>` : "0"}</td>
       </tr>`).join("");
 
+  pintarAnilloCumplimiento(pct, yes, allRows.length);
+  pintarTendencia(dateStr);
   renderShiftSummary(dateStr);
   renderSegmentChart(dateStr);
 
@@ -1325,6 +1457,98 @@ function renderCompliance() {
 function shiftOfRecord(r) {
   if (r && r.shift) return r.shift;
   return shiftNameForTime(recDateTime(r));
+}
+
+// ---------------------------------------------------------------------------
+// Anillo de cumplimiento y tendencia de 7 días del panel.
+// Ambos salen de datos que la app ya guarda: no consultan nada nuevo.
+// ---------------------------------------------------------------------------
+const ANILLO_PANEL = 2 * Math.PI * 68;   // r = 68 en el SVG
+const META_CUMPLIMIENTO = 85;            // % objetivo de la planta
+
+function metaCumplimiento() {
+  const m = Number(settings.complianceGoal);
+  return Number.isFinite(m) && m > 0 && m <= 100 ? m : META_CUMPLIMIENTO;
+}
+
+function pintarAnilloCumplimiento(pct, hicieron, total) {
+  const aro = document.getElementById("comp-ring");
+  if (!aro) return;
+  const f = Math.max(0, Math.min(1, (Number(pct) || 0) / 100));
+  aro.setAttribute("stroke-dashoffset", String(ANILLO_PANEL * (1 - f)));
+
+  const meta = metaCumplimiento();
+  aro.setAttribute("stroke", pct >= meta ? "#047857" : "#FF5A1F");
+
+  const nota = document.getElementById("comp-meta");
+  if (!nota) return;
+  if (!total) { nota.innerHTML = `Meta de la planta: ${meta}%<br/><span class="muted">Sin personal cargado</span>`; return; }
+  const dif = Math.round(pct - meta);
+  const texto = dif >= 0
+    ? `<span class="comp-sobre">${dif} ${dif === 1 ? "punto" : "puntos"} por encima</span>`
+    : `<span class="comp-bajo">${Math.abs(dif)} ${Math.abs(dif) === 1 ? "punto" : "puntos"} por debajo</span>`;
+  nota.innerHTML = `Meta de la planta: ${meta}%<br/>${texto}`;
+}
+
+// Cumplimiento de los 7 días que terminan en la fecha mostrada
+function serieCumplimiento(hastaISO) {
+  const base = new Date(`${hastaISO}T12:00:00`);
+  if (isNaN(base)) return [];
+  const out = [];
+  for (let i = 6; i >= 0; i--) {
+    const d = new Date(base);
+    d.setDate(base.getDate() - i);
+    const iso = `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}`;
+    const filas = buildComplianceRows(iso);
+    const si = filas.filter(r => r.count > 0).length;
+    out.push({
+      iso,
+      etiqueta: ["D", "L", "M", "M", "J", "V", "S"][d.getDay()],
+      pct: filas.length ? Math.round((si / filas.length) * 100) : 0
+    });
+  }
+  return out;
+}
+
+function pintarTendencia(hastaISO) {
+  const svg = document.getElementById("trend-svg");
+  if (!svg) return;
+  const serie = serieCumplimiento(hastaISO);
+  if (!serie.length) { svg.innerHTML = ""; return; }
+
+  const W = 420, H = 92, MX = 14, MY = 12;
+  const meta0 = metaCumplimiento();
+  // El eje se ajusta al rango real: con 0 a 100 fijo, una serie entre 61% y 89%
+  // sale casi plana y la tendencia, que es el punto del gráfico, no se ve.
+  const vals = serie.map(p => p.pct).concat([meta0]);
+  let lo = Math.max(0, Math.min(...vals) - 8);
+  let hi = Math.min(100, Math.max(...vals) + 6);
+  if (hi - lo < 15) { hi = Math.min(100, lo + 15); lo = Math.max(0, hi - 15); }
+  const x = i => MX + (i * (W - MX * 2)) / (serie.length - 1 || 1);
+  const y = v => {
+    const f = (Math.max(lo, Math.min(hi, v)) - lo) / (hi - lo);
+    return H - MY - f * (H - MY * 2);
+  };
+
+  const puntos = serie.map((p, i) => `${x(i).toFixed(1)},${y(p.pct).toFixed(1)}`).join(" ");
+  const area = `${puntos} ${x(serie.length - 1).toFixed(1)},${H} ${x(0).toFixed(1)},${H}`;
+  const meta = meta0;
+  const ultimo = serie[serie.length - 1];
+
+  svg.innerHTML = `
+    <polyline points="${area}" fill="rgba(255,90,31,.09)" stroke="none"/>
+    <line x1="${MX}" y1="${y(meta).toFixed(1)}" x2="${W - MX}" y2="${y(meta).toFixed(1)}"
+          stroke="#c8cdd8" stroke-width="1" stroke-dasharray="3 4"/>
+    <polyline points="${puntos}" fill="none" stroke="#FF5A1F" stroke-width="2.5"
+              stroke-linecap="round" stroke-linejoin="round" vector-effect="non-scaling-stroke"/>
+    <circle cx="${x(serie.length - 1).toFixed(1)}" cy="${y(ultimo.pct).toFixed(1)}" r="4" fill="#FF5A1F"/>`;
+
+  const dias = document.getElementById("trend-dias");
+  if (dias) dias.innerHTML = serie.map(p =>
+    `<span><b>${p.pct}%</b>${escapeHTML(p.etiqueta)}</span>`).join("");
+
+  const rango = document.getElementById("trend-rango");
+  if (rango) rango.textContent = `meta ${meta}%`;
 }
 
 function renderShiftSummary(dateStr) {

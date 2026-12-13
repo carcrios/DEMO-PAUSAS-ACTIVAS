@@ -268,7 +268,7 @@ try {
 
     const pie = document.createElement("div");
     pie.className = "demo-accesos-pie";
-    pie.textContent = "Hay 18 personas de ejemplo, de la 10000001 a la 10000018. El modo grupal no pide clave; el panel de administración usa admin123.";
+    pie.textContent = "Hay 18 personas de ejemplo, de la 10000001 a la 10000018. Para el modo grupal y el panel de administración, la clave es admin123.";
     caja.appendChild(pie);
 
     form.insertAdjacentElement("afterend", caja);
@@ -291,12 +291,14 @@ try {
     return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
   }
   function montar() {
-    const campo = document.getElementById("acta-date");
-    if (!campo) return;
-    // Se impone sobre el valor que la app pone al arrancar (hoy), que a primera
-    // hora todavía no tiene actas que mostrar.
-    campo.value = ultimoDiaCompleto();
-    campo.dispatchEvent(new Event("change", { bubbles: true }));
+    // Se imponen sobre el valor que la app pone al arrancar (hoy): a primera
+    // hora la jornada todavía no tiene pausas y el panel sale en ceros.
+    ["acta-date", "comp-date", "filter-date"].forEach(function (id) {
+      const campo = document.getElementById(id);
+      if (!campo) return;
+      campo.value = ultimoDiaCompleto();
+      campo.dispatchEvent(new Event("change", { bubbles: true }));
+    });
   }
   window.addEventListener("load", function () { setTimeout(montar, 300); });
 })();
